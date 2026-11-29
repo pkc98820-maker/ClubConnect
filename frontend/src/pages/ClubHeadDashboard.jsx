@@ -15,7 +15,7 @@ import {
   CalendarCheck,
 } from "lucide-react";
 
-const API = "http://localhost:5000/api";
+const API = "https://clubconnect-3ymx.onrender.com/api";
 
 export default function ClubHeadDashboard() {
   const [events, setEvents] = useState([]);

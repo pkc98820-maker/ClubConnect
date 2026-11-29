@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 
-const API_BASE_URL = "http://localhost:5000/api";
+const API_BASE_URL = "https://clubconnect-3ymx.onrender.com/api";
 
 const getArray = (data, keys = []) => {
   if (Array.isArray(data)) return data;

@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, Users, Sparkles } from "lucide-react";
 
-const API_BASE_URL = "http://localhost:5000/api";
+const API_BASE_URL = "https://clubconnect-3ymx.onrender.com/api";
 
 export default function ClubDetails() {
   const { id } = useParams();

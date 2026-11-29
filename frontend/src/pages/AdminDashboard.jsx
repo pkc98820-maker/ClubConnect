@@ -14,7 +14,7 @@ import {
   MapPin,
 } from "lucide-react";
 
-const API = "http://localhost:5000/api";
+const API = "https://clubconnect-3ymx.onrender.com/api";
 
 export default function AdminDashboard() {
   const [clubs, setClubs] = useState([]);

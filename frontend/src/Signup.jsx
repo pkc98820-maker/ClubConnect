@@ -1,9 +1,10 @@
 
+
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { UserPlus, User, Mail, Lock, ArrowLeft } from "lucide-react";
 
-const API_BASE_URL = "http://localhost:5000/api";
+const API_BASE_URL = "https://clubconnect-3ymx.onrender.com/api";
 
 export default function Signup() {
   const navigate = useNavigate();

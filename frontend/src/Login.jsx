@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { LogIn, Mail, Lock, ArrowLeft } from "lucide-react";
 
-const API_BASE_URL = "http://localhost:5000/api";
+const API_BASE_URL = "https://clubconnect-3ymx.onrender.com/api";
 
 export default function Login() {
   const navigate = useNavigate();
@@ -50,19 +50,13 @@ export default function Login() {
         throw new Error("Invalid login response from server.");
       }
 
-      // Save login details
       localStorage.setItem("token", token);
       localStorage.setItem("user", JSON.stringify(user));
 
-      // Check user role
       const role = String(user.role || "")
         .toLowerCase()
         .replace(/[_\s-]/g, "");
 
-      console.log("LOGIN USER:", user);
-      console.log("USER ROLE:", user.role);
-
-      // Redirect according to role
       if (role === "admin") {
         navigate("/admin-dashboard", { replace: true });
       } else if (role === "clubhead") {
@@ -74,7 +68,6 @@ export default function Login() {
         localStorage.removeItem("user");
         setError(`Unrecognized account role: ${user.role || "missing"}`);
       }
-
     } catch (err) {
       setError(err.message || "Something went wrong.");
     } finally {
@@ -94,7 +87,6 @@ export default function Login() {
         </div>
 
         <p className="auth-eyebrow">WELCOME BACK</p>
-
         <h1>Login to ClubConnect</h1>
 
         <p className="auth-description">
@@ -106,7 +98,6 @@ export default function Login() {
 
           <div className="auth-input-wrap">
             <Mail size={18} />
-
             <input
               type="email"
               name="email"
@@ -121,7 +112,6 @@ export default function Login() {
 
           <div className="auth-input-wrap">
             <Lock size={18} />
-
             <input
               type="password"
               name="password"
@@ -132,9 +122,7 @@ export default function Login() {
             />
           </div>
 
-          {error && (
-            <p className="auth-error">{error}</p>
-          )}
+          {error && <p className="auth-error">{error}</p>}
 
           <button
             className="auth-submit"
