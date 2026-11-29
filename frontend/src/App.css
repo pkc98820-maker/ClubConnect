@@ -2671,3 +2671,24 @@ a:focus-visible, button:focus-visible {
     padding: 40px 22px;
   }
 }
+
+
+
+/* Student Dashboard - Event title visibility fix */
+.student-dashboard .dashboard-event .event-info h3 {
+  color: #ffffff !important;
+  font-weight: 700;
+  opacity: 1;
+}
+
+.student-dashboard .dashboard-event .event-info span {
+  color: #e8b7c8 !important;
+}
+
+.student-dashboard .dashboard-event .event-info small {
+  color: #e8dce2 !important;
+}
+
+.student-dashboard .dashboard-event .event-info {
+  color: #ffffff;
+}

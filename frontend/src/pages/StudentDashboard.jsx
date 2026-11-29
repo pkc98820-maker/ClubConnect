@@ -12,27 +12,17 @@ const API_BASE_URL = "http://localhost:5000/api";
 
 const getArray = (data, keys = []) => {
   if (Array.isArray(data)) return data;
-
   for (const key of keys) {
     if (Array.isArray(data?.[key])) return data[key];
   }
-
-  if (data?.data) {
-    return getArray(data.data, keys);
-  }
-
+  if (data?.data) return getArray(data.data, keys);
   return [];
 };
 
 const formatDate = (date) => {
   if (!date) return "Date not available";
-
   const parsedDate = new Date(date);
-
-  if (Number.isNaN(parsedDate.getTime())) {
-    return "Date not available";
-  }
-
+  if (Number.isNaN(parsedDate.getTime())) return "Date not available";
   return parsedDate.toLocaleDateString("en-IN", {
     day: "2-digit",
     month: "short",
@@ -42,13 +32,8 @@ const formatDate = (date) => {
 
 const formatTime = (date) => {
   if (!date) return "";
-
   const parsedDate = new Date(date);
-
-  if (Number.isNaN(parsedDate.getTime())) {
-    return "";
-  }
-
+  if (Number.isNaN(parsedDate.getTime())) return "";
   return parsedDate.toLocaleTimeString("en-IN", {
     hour: "2-digit",
     minute: "2-digit"
@@ -60,14 +45,14 @@ export default function StudentDashboard() {
 
   const [active, setActive] = useState("Overview");
   const [menuOpen, setMenuOpen] = useState(false);
-
   const [clubs, setClubs] = useState([]);
   const [events, setEvents] = useState([]);
   const [registrations, setRegistrations] = useState([]);
   const [certificates, setCertificates] = useState([]);
-
   const [dashboardStats, setDashboardStats] = useState({});
   const [loading, setLoading] = useState(true);
+  const [registering, setRegistering] = useState("");
+  const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
   const user = JSON.parse(localStorage.getItem("user") || "{}");
@@ -76,96 +61,86 @@ export default function StudentDashboard() {
   const navigation = [
     { name: "Overview", icon: LayoutDashboard },
     { name: "Explore Clubs", icon: Compass },
-    { name: "My Events", icon: CalendarDays },
-    { name: "Certificates", icon: Award },
+    { name: "Explore Events", icon: CalendarDays },
+    { name: "My Events", icon: Ticket },
+    { name: "Certificates", icon: Award }
   ];
 
+  const loadDashboardData = async () => {
+    const token = localStorage.getItem("token");
+
+    if (!token) {
+      navigate("/login");
+      return;
+    }
+
+    const headers = {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json"
+    };
+
+    const endpoints = [
+      `${API_BASE_URL}/dashboard/student`,
+      `${API_BASE_URL}/clubs`,
+      `${API_BASE_URL}/events`,
+      `${API_BASE_URL}/registrations/my-registrations`,
+      `${API_BASE_URL}/certificates/my-certificates`
+    ];
+
+    const results = await Promise.all(
+      endpoints.map(async (url) => {
+        try {
+          const response = await fetch(url, { headers });
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.message || "Request failed");
+          return data;
+        } catch (err) {
+          console.error(url, err.message);
+          return null;
+        }
+      })
+    );
+
+    const [
+      dashboardData,
+      clubsData,
+      eventsData,
+      registrationsData,
+      certificatesData
+    ] = results;
+
+    setDashboardStats(
+      dashboardData?.stats ||
+      dashboardData?.data?.stats ||
+      dashboardData || {}
+    );
+
+    setClubs(getArray(clubsData, ["clubs", "data"]));
+    setEvents(getArray(eventsData, ["events", "data"]));
+
+    setRegistrations(
+      getArray(registrationsData, [
+        "registrations",
+        "myRegistrations",
+        "data"
+      ])
+    );
+
+    setCertificates(
+      getArray(certificatesData, ["certificates", "data"])
+    );
+
+    if (results.every((result) => result === null)) {
+      setError("Unable to load dashboard data. Please try again.");
+    }
+  };
+
   useEffect(() => {
-    const fetchDashboardData = async () => {
-      const token = localStorage.getItem("token");
-
-      if (!token) {
-        navigate("/login");
-        return;
-      }
-
-      const headers = {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json"
-      };
-
+    const start = async () => {
       try {
         setLoading(true);
         setError("");
-
-        const endpoints = [
-          `${API_BASE_URL}/dashboard/student`,
-          `${API_BASE_URL}/clubs`,
-          `${API_BASE_URL}/events`,
-          `${API_BASE_URL}/registrations/my-registrations`,
-          `${API_BASE_URL}/certificates/my-certificates`
-        ];
-
-        const results = await Promise.all(
-          endpoints.map(async (url) => {
-            try {
-              const response = await fetch(url, { headers });
-              const data = await response.json();
-
-              if (!response.ok) {
-                throw new Error(data.message || "Request failed");
-              }
-
-              return data;
-            } catch (err) {
-              console.error(`API error (${url}):`, err.message);
-              return null;
-            }
-          })
-        );
-
-        const [
-          dashboardData,
-          clubsData,
-          eventsData,
-          registrationsData,
-          certificatesData
-        ] = results;
-
-        setDashboardStats(
-          dashboardData?.stats ||
-          dashboardData?.data?.stats ||
-          dashboardData ||
-          {}
-        );
-
-        setClubs(
-          getArray(clubsData, ["clubs", "data"])
-        );
-
-        setEvents(
-          getArray(eventsData, ["events", "data"])
-        );
-
-        setRegistrations(
-          getArray(registrationsData, [
-            "registrations",
-            "myRegistrations",
-            "data"
-          ])
-        );
-
-        setCertificates(
-          getArray(certificatesData, [
-            "certificates",
-            "data"
-          ])
-        );
-
-        if (results.every((result) => result === null)) {
-          setError("Unable to load dashboard data. Please try again.");
-        }
-
+        await loadDashboardData();
       } catch (err) {
         setError(err.message || "Unable to load dashboard.");
       } finally {
@@ -173,8 +148,8 @@ export default function StudentDashboard() {
       }
     };
 
-    fetchDashboardData();
-  }, [navigate]);
+    start();
+  }, []);
 
   const logout = () => {
     localStorage.removeItem("token");
@@ -182,31 +157,81 @@ export default function StudentDashboard() {
     navigate("/login", { replace: true });
   };
 
-  const getEventFromRegistration = (registration) => {
-    return (
-      registration.event ||
-      registration.eventId ||
-      registration.eventDetails ||
-      {}
-    );
-  };
+  const getEventFromRegistration = (registration) =>
+    registration.event ||
+    registration.eventId ||
+    registration.eventDetails ||
+    {};
 
-  const getEventName = (event) => {
-    return event.title || event.name || "Untitled Event";
-  };
+  const getEventName = (event) =>
+    event.title || event.name || "Untitled Event";
 
-  const getClubName = (club) => {
-    return club.name || club.title || "Campus Club";
-  };
+  const getClubName = (club) =>
+    club.name || club.title || "Campus Club";
 
-  const getCertificateName = (certificate) => {
-    return (
-      certificate.event?.title ||
-      certificate.event?.name ||
-      certificate.eventName ||
-      certificate.title ||
-      "Participation Certificate"
-    );
+  const getCertificateName = (certificate) =>
+    certificate.event?.title ||
+    certificate.event?.name ||
+    certificate.eventName ||
+    certificate.title ||
+    "Participation Certificate";
+
+  const getEventId = (event) =>
+    String(event._id || event.id || event.event?._id || "");
+
+  const isRegistered = (event) =>
+    registrations.some((registration) => {
+      const registeredEvent = getEventFromRegistration(registration);
+      return getEventId(registeredEvent) === getEventId(event);
+    });
+
+  const handleRegister = async (event) => {
+    const eventId = getEventId(event);
+    const token = localStorage.getItem("token");
+
+    if (!eventId) {
+      setMessage("Event ID is missing.");
+      return;
+    }
+
+    if (isRegistered(event)) {
+      setMessage("You are already registered for this event.");
+      return;
+    }
+
+    try {
+      setRegistering(eventId);
+      setMessage("");
+      setError("");
+
+      const response = await fetch(
+        `${API_BASE_URL}/registrations/${eventId}`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json"
+          }
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Registration failed.");
+      }
+
+      setMessage(
+        data.message ||
+        `Successfully registered for ${getEventName(event)}!`
+      );
+
+      await loadDashboardData();
+    } catch (err) {
+      setError(err.message || "Unable to register. Please try again.");
+    } finally {
+      setRegistering("");
+    }
   };
 
   const joinedClubs =
@@ -227,37 +252,79 @@ export default function StudentDashboard() {
     certificates.length;
 
   const upcomingEvents = events
-    .filter((event) => {
-      return event.date && new Date(event.date) >= new Date();
-    })
-    .sort((a, b) => new Date(a.date) - new Date(b.date))
-    .slice(0, 3);
+    .filter((event) => event.date && new Date(event.date) >= new Date())
+    .sort((a, b) => new Date(a.date) - new Date(b.date));
 
-  const renderEventCard = (event, index) => (
-    <article
-      className="dashboard-event"
-      key={event._id || event.id || index}
-    >
-      <div className="event-date-icon">
-        <CalendarDays size={22} />
-      </div>
+  const renderEventCard = (event, index, showRegister = false) => {
+    const eventId = getEventId(event);
+    const registered = isRegistered(event);
 
-      <div className="event-info">
-        <span>{event.type || event.category || "Campus Event"}</span>
-        <h3>{getEventName(event)}</h3>
+    return (
+      <article className="dashboard-event" key={eventId || index}>
+        <div className="event-date-icon">
+          <CalendarDays size={22} />
+        </div>
 
-        <small>
-          <Clock size={14} />
-          {" "}
-          {formatDate(event.date)}
-          {event.date ? ` · ${formatTime(event.date)}` : ""}
-        </small>
-      </div>
+        <div className="event-info">
+          <span>{event.type || event.category || "Campus Event"}</span>
+          <h3>{getEventName(event)}</h3>
+          <small>
+            <Clock size={14} /> {formatDate(event.date)}
+            {event.date ? ` · ${formatTime(event.date)}` : ""}
+          </small>
+          <small>
+            {event.venue ? `Venue: ${event.venue}` : ""}
+          </small>
+        </div>
 
-      <span className="event-status">
-        {event.status || "Upcoming"}
-      </span>
-    </article>
+        {showRegister ? (
+          <button
+            className="event-status"
+            disabled={registered || registering === eventId}
+            onClick={() => handleRegister(event)}
+            type="button"
+          >
+            {registering === eventId
+              ? "Registering..."
+              : registered
+              ? "Registered ✓"
+              : "Register Now"}
+          </button>
+        ) : (
+          <span className="event-status">
+            {event.status || "Registered"}
+          </span>
+        )}
+      </article>
+    );
+  };
+
+  const renderClubCards = (list) => (
+    <div className="dashboard-club-grid">
+      {list.map((club, index) => (
+        <article
+          className="dashboard-club-card"
+          key={club._id || club.id || index}
+        >
+          <div className="club-card-top">
+            <span className="club-emoji">🎓</span>
+            <ArrowUpRight size={18} />
+          </div>
+
+          <p>{club.category || "Campus Community"}</p>
+          <h3>{getClubName(club)}</h3>
+          <small>
+            {club.description || "Discover this campus club."}
+          </small>
+
+          <button
+            onClick={() => navigate(`/clubs/${club._id || club.id}`)}
+          >
+            Explore Club <ChevronRight size={15} />
+          </button>
+        </article>
+      ))}
+    </div>
   );
 
   const renderContent = () => {
@@ -271,37 +338,40 @@ export default function StudentDashboard() {
             </div>
           </div>
 
-          {clubs.length === 0 ? (
+          {clubs.length ? (
+            renderClubCards(clubs)
+          ) : (
             <p className="dashboard-empty">
               No clubs available right now.
             </p>
-          ) : (
-            <div className="dashboard-club-grid">
-              {clubs.map((club, index) => (
-                <article
-                  className="dashboard-club-card"
-                  key={club._id || club.id || index}
-                >
-                  <div className="club-card-top">
-                    <span className="club-emoji">🎓</span>
-                    <ArrowUpRight size={18} />
-                  </div>
+          )}
+        </section>
+      );
+    }
 
-                  <p>{club.category || "Campus Community"}</p>
-                  <h3>{getClubName(club)}</h3>
-
-                  <small>
-                    {club.description || "Discover this campus club."}
-                  </small>
-
-                  <button
-                    onClick={() => navigate(`/clubs/${club._id || club.id}`)}
-                  >
-                    Explore Club <ChevronRight size={15} />
-                  </button>
-                </article>
-              ))}
+    if (active === "Explore Events") {
+      return (
+        <section className="dashboard-section">
+          <div className="section-heading">
+            <div>
+              <p className="dashboard-eyebrow">
+                DISCOVER & PARTICIPATE
+              </p>
+              <h2>Explore Events</h2>
+              <p>Find exciting campus events and reserve your spot.</p>
             </div>
+          </div>
+
+          {upcomingEvents.length ? (
+            <div className="dashboard-event-list">
+              {upcomingEvents.map((event, index) =>
+                renderEventCard(event, index, true)
+              )}
+            </div>
+          ) : (
+            <p className="dashboard-empty">
+              No upcoming events available.
+            </p>
           )}
         </section>
       );
@@ -315,11 +385,16 @@ export default function StudentDashboard() {
               <p className="dashboard-eyebrow">YOUR ACTIVITIES</p>
               <h2>My Registered Events</h2>
             </div>
+
+            <button onClick={() => setActive("Explore Events")}>
+              Find Events <ArrowUpRight size={16} />
+            </button>
           </div>
 
           {registrations.length === 0 ? (
             <p className="dashboard-empty">
               You haven't registered for any events yet.
+              Explore Events to book your first spot!
             </p>
           ) : (
             <div className="dashboard-event-list">
@@ -345,13 +420,39 @@ export default function StudentDashboard() {
             <div>
               <p className="dashboard-eyebrow">YOUR ACHIEVEMENTS</p>
               <h2>My Certificates</h2>
+              <p>Celebrate your campus journey and achievements.</p>
             </div>
           </div>
 
           {certificates.length === 0 ? (
-            <p className="dashboard-empty">
-              You haven't received any certificates yet.
-            </p>
+            <div className="dashboard-club-grid">
+              <article className="dashboard-club-card certificate-preview">
+                <div className="club-card-top">
+                  <span className="club-emoji">🏆</span>
+                  <Award size={22} />
+                </div>
+
+                <p>CLUBCONNECT • SAMPLE PREVIEW</p>
+
+                <h3>Certificate of Participation</h3>
+
+                <small>
+                  This certificate preview demonstrates how your
+                  achievements will appear after attending an event.
+                </small>
+
+                <div className="certificate-details">
+                  <strong>Presented to</strong>
+                  <h3>{user.name || "Student Name"}</h3>
+                  <p>For participating in a campus event</p>
+                  <span>ClubConnect</span>
+                </div>
+
+                <small>
+                  Demo Preview • Not an issued certificate
+                </small>
+              </article>
+            </div>
           ) : (
             <div className="dashboard-club-grid">
               {certificates.map((certificate, index) => (
@@ -381,6 +482,12 @@ export default function StudentDashboard() {
                     >
                       View Certificate
                     </a>
+                  )}
+
+                  {certificate.verificationCode && (
+                    <small>
+                      Verification: {certificate.verificationCode}
+                    </small>
                   )}
                 </article>
               ))}
@@ -447,33 +554,12 @@ export default function StudentDashboard() {
             </button>
           </div>
 
-          {clubs.length === 0 ? (
-            <p className="dashboard-empty">No clubs available right now.</p>
+          {clubs.length ? (
+            renderClubCards(clubs.slice(0, 3))
           ) : (
-            <div className="dashboard-club-grid">
-              {clubs.slice(0, 3).map((club, index) => (
-                <article
-                  className="dashboard-club-card"
-                  key={club._id || club.id || index}
-                >
-                  <div className="club-card-top">
-                    <span className="club-emoji">💻</span>
-                    <ArrowUpRight size={18} />
-                  </div>
-
-                  <p>{club.category || "Campus Community"}</p>
-                  <h3>{getClubName(club)}</h3>
-
-                  <small>
-                    {club.description || "Discover this campus club."}
-                  </small>
-
-                  <button onClick={() => setActive("Explore Clubs")}>
-                    Explore Club <ChevronRight size={15} />
-                  </button>
-                </article>
-              ))}
-            </div>
+            <p className="dashboard-empty">
+              No clubs available right now.
+            </p>
           )}
         </section>
 
@@ -484,18 +570,20 @@ export default function StudentDashboard() {
               <h2>Upcoming Events</h2>
             </div>
 
-            <button onClick={() => setActive("My Events")}>
-              View all <ArrowUpRight size={16} />
+            <button onClick={() => setActive("Explore Events")}>
+              Explore all <ArrowUpRight size={16} />
             </button>
           </div>
 
           <div className="dashboard-event-list">
-            {upcomingEvents.length === 0 ? (
+            {upcomingEvents.slice(0, 3).length ? (
+              upcomingEvents.slice(0, 3).map((event, index) =>
+                renderEventCard(event, index, true)
+              )
+            ) : (
               <p className="dashboard-empty">
                 No upcoming events available.
               </p>
-            ) : (
-              upcomingEvents.map(renderEventCard)
             )}
           </div>
         </section>
@@ -508,7 +596,6 @@ export default function StudentDashboard() {
               Show up, participate and collect memories along the way.
             </p>
           </div>
-
           <Award size={65} />
         </div>
       </>
@@ -533,6 +620,8 @@ export default function StudentDashboard() {
               onClick={() => {
                 setActive(name);
                 setMenuOpen(false);
+                setMessage("");
+                setError("");
               }}
             >
               <Icon size={19} />
@@ -591,29 +680,27 @@ export default function StudentDashboard() {
               <p className="dashboard-eyebrow">
                 YOUR CAMPUS, YOUR COMMUNITY
               </p>
-
               <h1>Hello, {firstName}! <span>✦</span></h1>
-
               <p>Ready to discover something exciting today?</p>
             </div>
 
             <div className="welcome-decoration">✳</div>
           </div>
 
+          {message && (
+            <p className="dashboard-empty">{message}</p>
+          )}
+
+          {error && (
+            <p className="dashboard-empty">{error}</p>
+          )}
+
           {loading ? (
             <div className="dashboard-loading">
               <LoaderCircle className="loading-icon" size={28} />
               <p>Loading your dashboard...</p>
             </div>
-          ) : (
-            <>
-              {error && (
-                <p className="dashboard-empty">{error}</p>
-              )}
-
-              {renderContent()}
-            </>
-          )}
+          ) : renderContent()}
         </section>
       </main>
     </div>
