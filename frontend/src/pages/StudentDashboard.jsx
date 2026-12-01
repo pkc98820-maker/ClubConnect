@@ -4,25 +4,34 @@ import {
   LayoutDashboard, Compass, CalendarDays, Award,
   Settings, LogOut, Menu, Bell, Search,
   Users, Ticket, Clock, ArrowUpRight,
-  Sparkles, ChevronRight, LoaderCircle
+  Sparkles, ChevronRight, LoaderCircle, QrCode
 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
+import { QRCodeSVG } from "qrcode.react";
 
 const API_BASE_URL = "https://clubconnect-3ymx.onrender.com/api";
 
 const getArray = (data, keys = []) => {
   if (Array.isArray(data)) return data;
+
   for (const key of keys) {
     if (Array.isArray(data?.[key])) return data[key];
   }
+
   if (data?.data) return getArray(data.data, keys);
+
   return [];
 };
 
 const formatDate = (date) => {
   if (!date) return "Date not available";
+
   const parsedDate = new Date(date);
-  if (Number.isNaN(parsedDate.getTime())) return "Date not available";
+
+  if (Number.isNaN(parsedDate.getTime())) {
+    return "Date not available";
+  }
+
   return parsedDate.toLocaleDateString("en-IN", {
     day: "2-digit",
     month: "short",
@@ -32,8 +41,11 @@ const formatDate = (date) => {
 
 const formatTime = (date) => {
   if (!date) return "";
+
   const parsedDate = new Date(date);
+
   if (Number.isNaN(parsedDate.getTime())) return "";
+
   return parsedDate.toLocaleTimeString("en-IN", {
     hour: "2-digit",
     minute: "2-digit"
@@ -63,6 +75,7 @@ export default function StudentDashboard() {
     { name: "Explore Clubs", icon: Compass },
     { name: "Explore Events", icon: CalendarDays },
     { name: "My Events", icon: Ticket },
+    { name: "My QR Passes", icon: QrCode },
     { name: "Certificates", icon: Award }
   ];
 
@@ -92,7 +105,11 @@ export default function StudentDashboard() {
         try {
           const response = await fetch(url, { headers });
           const data = await response.json();
-          if (!response.ok) throw new Error(data.message || "Request failed");
+
+          if (!response.ok) {
+            throw new Error(data.message || "Request failed");
+          }
+
           return data;
         } catch (err) {
           console.error(url, err.message);
@@ -246,10 +263,8 @@ export default function StudentDashboard() {
     dashboardStats.eventsCount ??
     registrations.length;
 
-  const totalCertificates =
-    dashboardStats.totalCertificates ??
-    dashboardStats.certificatesCount ??
-    certificates.length;
+  // Only actual certificates returned by the certificate API are counted.
+  const totalCertificates = certificates.length;
 
   const upcomingEvents = events
     .filter((event) => event.date && new Date(event.date) >= new Date())
@@ -268,10 +283,12 @@ export default function StudentDashboard() {
         <div className="event-info">
           <span>{event.type || event.category || "Campus Event"}</span>
           <h3>{getEventName(event)}</h3>
+
           <small>
             <Clock size={14} /> {formatDate(event.date)}
             {event.date ? ` · ${formatTime(event.date)}` : ""}
           </small>
+
           <small>
             {event.venue ? `Venue: ${event.venue}` : ""}
           </small>
@@ -313,6 +330,7 @@ export default function StudentDashboard() {
 
           <p>{club.category || "Campus Community"}</p>
           <h3>{getClubName(club)}</h3>
+
           <small>
             {club.description || "Discover this campus club."}
           </small>
@@ -325,6 +343,88 @@ export default function StudentDashboard() {
         </article>
       ))}
     </div>
+  );
+
+  const renderQrPasses = () => (
+    <section className="dashboard-section">
+      <div className="section-heading">
+        <div>
+          <p className="dashboard-eyebrow">YOUR EVENT ENTRY PASSES</p>
+          <h2>My QR Passes</h2>
+          <p>Show your QR code at the event entrance for attendance.</p>
+        </div>
+      </div>
+
+      {registrations.length === 0 ? (
+        <p className="dashboard-empty">
+          You haven't registered for any events yet. Register for an event
+          to receive your QR pass.
+        </p>
+      ) : (
+        <div className="dashboard-club-grid">
+          {registrations.map((registration, index) => {
+            const event = getEventFromRegistration(registration);
+
+            return (
+              <article
+                className="dashboard-club-card"
+                key={registration._id || index}
+                style={{ textAlign: "center" }}
+              >
+                <div className="club-card-top">
+                  <span className="club-emoji">
+                    <QrCode size={25} />
+                  </span>
+                  <Ticket size={21} />
+                </div>
+
+                <p>CLUBCONNECT EVENT PASS</p>
+                <h3>{getEventName(event)}</h3>
+
+                <small>
+                  {formatDate(event.date)}
+                  {event.venue ? ` · ${event.venue}` : ""}
+                </small>
+
+                <div
+                  style={{
+                    background: "#ffffff",
+                    padding: 18,
+                    borderRadius: 15,
+                    margin: "18px auto",
+                    width: "fit-content",
+                    border: "1px solid #eee"
+                  }}
+                >
+                  {registration.qrToken ? (
+                    <QRCodeSVG
+                      value={registration.qrToken}
+                      size={190}
+                      level="H"
+                      includeMargin
+                    />
+                  ) : (
+                    <div style={{ width: 190, padding: 20 }}>
+                      <QrCode size={45} />
+                      <p style={{ fontSize: 12 }}>
+                        QR pass will appear after the backend update is
+                        deployed.
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                <small>
+                  {registration.attendance
+                    ? "Attendance marked ✓"
+                    : "Show this QR code to the Club Head"}
+                </small>
+              </article>
+            );
+          })}
+        </div>
+      )}
+    </section>
   );
 
   const renderContent = () => {
@@ -413,6 +513,10 @@ export default function StudentDashboard() {
       );
     }
 
+    if (active === "My QR Passes") {
+      return renderQrPasses();
+    }
+
     if (active === "Certificates") {
       return (
         <section className="dashboard-section">
@@ -420,39 +524,17 @@ export default function StudentDashboard() {
             <div>
               <p className="dashboard-eyebrow">YOUR ACHIEVEMENTS</p>
               <h2>My Certificates</h2>
-              <p>Celebrate your campus journey and achievements.</p>
+              <p>
+                Certificates officially issued after event participation.
+              </p>
             </div>
           </div>
 
           {certificates.length === 0 ? (
-            <div className="dashboard-club-grid">
-              <article className="dashboard-club-card certificate-preview">
-                <div className="club-card-top">
-                  <span className="club-emoji">🏆</span>
-                  <Award size={22} />
-                </div>
-
-                <p>CLUBCONNECT • SAMPLE PREVIEW</p>
-
-                <h3>Certificate of Participation</h3>
-
-                <small>
-                  This certificate preview demonstrates how your
-                  achievements will appear after attending an event.
-                </small>
-
-                <div className="certificate-details">
-                  <strong>Presented to</strong>
-                  <h3>{user.name || "Student Name"}</h3>
-                  <p>For participating in a campus event</p>
-                  <span>ClubConnect</span>
-                </div>
-
-                <small>
-                  Demo Preview • Not an issued certificate
-                </small>
-              </article>
-            </div>
+            <p className="dashboard-empty">
+              No certificates issued yet. Attend campus events and your
+              certificate will appear here once it is officially issued.
+            </p>
           ) : (
             <div className="dashboard-club-grid">
               {certificates.map((certificate, index) => (
@@ -465,7 +547,7 @@ export default function StudentDashboard() {
                     <Award size={20} />
                   </div>
 
-                  <p>Certificate of Achievement</p>
+                  <p>OFFICIALLY ISSUED CERTIFICATE</p>
                   <h3>{getCertificateName(certificate)}</h3>
 
                   <small>
@@ -474,19 +556,9 @@ export default function StudentDashboard() {
                     )}
                   </small>
 
-                  {certificate.certificateUrl && (
-                    <a
-                      href={certificate.certificateUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      View Certificate
-                    </a>
-                  )}
-
-                  {certificate.verificationCode && (
+                  {certificate.certificateCode && (
                     <small>
-                      Verification: {certificate.verificationCode}
+                      Verification Code: {certificate.certificateCode}
                     </small>
                   )}
                 </article>

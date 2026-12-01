@@ -21,6 +21,12 @@ const registrationSchema = new mongoose.Schema(
       default: "registered"
     },
 
+    // Unique identity used to generate the secure QR pass
+    qrCodeId: {
+      type: String,
+      default: null
+    },
+
     attendance: {
       type: Boolean,
       default: false

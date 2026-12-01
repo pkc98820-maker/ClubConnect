@@ -1,10 +1,27 @@
 
 const express = require("express");
 const router = express.Router();
+const crypto = require("crypto");
+const jwt = require("jsonwebtoken");
 
 const Registration = require("../models/Registration");
 const Event = require("../models/Event");
 const { protect, authorize } = require("../middleware/authMiddleware");
+
+// Generate a secure QR token for a registration
+const generateQrToken = (registration) => {
+  return jwt.sign(
+    {
+      registrationId: registration._id.toString(),
+      qrCodeId: registration.qrCodeId
+    },
+    process.env.JWT_SECRET,
+    {
+      expiresIn: "365d",
+      issuer: "clubconnect-qr"
+    }
+  );
+};
 
 // Register for an event (Student only)
 router.post(
@@ -54,21 +71,26 @@ router.post(
         existingRegistration.attendedAt = null;
         existingRegistration.markedBy = null;
         existingRegistration.pointsAwarded = 0;
+        existingRegistration.qrCodeId = crypto.randomUUID();
 
         registration = await existingRegistration.save();
       } else {
         registration = await Registration.create({
           student: req.user._id,
-          event: eventId
+          event: eventId,
+          qrCodeId: crypto.randomUUID()
         });
       }
 
       event.registrationsCount += 1;
       await event.save();
 
+      const qrToken = generateQrToken(registration);
+
       res.status(201).json({
         message: "Event registration successful",
-        registration
+        registration,
+        qrToken
       });
 
     } catch (error) {
@@ -80,7 +102,7 @@ router.post(
   }
 );
 
-// Get logged-in student's registrations
+// Get logged-in student's registrations and QR passes
 router.get(
   "/my-registrations",
   protect,
@@ -94,9 +116,25 @@ router.get(
         .populate("event")
         .sort({ createdAt: -1 });
 
+      const registrationsWithQr = [];
+
+      for (const registration of registrations) {
+        // Create QR identity for older registrations
+        if (!registration.qrCodeId) {
+          registration.qrCodeId = crypto.randomUUID();
+          await registration.save();
+        }
+
+        const registrationData = registration.toObject();
+
+        registrationData.qrToken = generateQrToken(registration);
+
+        registrationsWithQr.push(registrationData);
+      }
+
       res.status(200).json({
-        count: registrations.length,
-        registrations
+        count: registrationsWithQr.length,
+        registrations: registrationsWithQr
       });
 
     } catch (error) {
@@ -142,6 +180,7 @@ router.patch(
         0,
         event.registrationsCount - 1
       );
+
       await event.save();
 
       res.status(200).json({

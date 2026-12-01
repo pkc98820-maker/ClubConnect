@@ -1,4 +1,4 @@
-
+﻿
 import { useEffect, useState } from "react";
 import {
   LayoutDashboard,
@@ -13,7 +13,10 @@ import {
   X,
   ArrowUpRight,
   CalendarCheck,
+  QrCode,
 } from "lucide-react";
+
+import AttendanceScanner from "../AttendanceScanner";
 
 const API = "https://clubconnect-3ymx.onrender.com/api";
 
@@ -22,6 +25,7 @@ export default function ClubHeadDashboard() {
   const [clubs, setClubs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
+  const [showScanner, setShowScanner] = useState(false);
   const [message, setMessage] = useState("");
 
   const [form, setForm] = useState({
@@ -85,7 +89,20 @@ export default function ClubHeadDashboard() {
 
   const openCreateForm = () => {
     setMessage("");
+    setShowScanner(false);
     setShowForm(true);
+  };
+
+  const openScanner = () => {
+    setMessage("");
+    setShowForm(false);
+    setShowScanner(true);
+  };
+
+  const showDashboard = () => {
+    setShowForm(false);
+    setShowScanner(false);
+    setMessage("");
   };
 
   const closeCreateForm = () => {
@@ -142,6 +159,23 @@ export default function ClubHeadDashboard() {
     localStorage.removeItem("token");
     localStorage.removeItem("user");
     window.location.href = "/login";
+  };
+
+  const getClubName = (event) => {
+    if (event.club && typeof event.club === "object") {
+      return event.club.name || "Club not specified";
+    }
+
+    const clubId =
+      typeof event.club === "string"
+        ? event.club
+        : event.club?._id;
+
+    const matchingClub = clubs.find(
+      (club) => club._id === clubId
+    );
+
+    return matchingClub?.name || event.clubName || "Club not specified";
   };
 
   const statCards = [
@@ -268,7 +302,7 @@ export default function ClubHeadDashboard() {
 
         <button
           type="button"
-          onClick={() => setShowForm(false)}
+          onClick={showDashboard}
           style={{
             ...styles.nav,
             width: "100%",
@@ -297,6 +331,26 @@ export default function ClubHeadDashboard() {
         >
           <Plus size={19} />
           Create Event
+        </button>
+
+        <button
+          type="button"
+          onClick={openScanner}
+          style={{
+            ...styles.nav,
+            width: "100%",
+            border: "none",
+            color: "white",
+            cursor: "pointer",
+            textAlign: "left",
+            marginTop: 12,
+            background: showScanner
+              ? "rgba(255,255,255,0.22)"
+              : "rgba(255,255,255,0.08)",
+          }}
+        >
+          <QrCode size={19} />
+          Scan Attendance
         </button>
 
         <div style={{ flex: 1 }} />
@@ -476,6 +530,43 @@ export default function ClubHeadDashboard() {
             );
           })}
         </section>
+
+        {showScanner && (
+          <section style={{ ...styles.card, marginBottom: 30 }}>
+            <div style={{ marginBottom: 22 }}>
+              <h2
+                style={{
+                  fontFamily: "'Playfair Display', serif",
+                  fontSize: 24,
+                  margin: 0,
+                }}
+              >
+                Scan Event Attendance
+              </h2>
+              <p style={{ color: "#987d87", fontSize: 13 }}>
+                Select an event and scan the student's QR pass.
+              </p>
+            </div>
+
+            {loading ? (
+              <p style={{ color: "#987d87" }}>Loading events...</p>
+            ) : events.length === 0 ? (
+              <p style={{ color: "#987d87" }}>
+                Create an event before scanning attendance.
+              </p>
+            ) : !token ? (
+              <p style={{ color: "#987d87" }}>
+                Please log in again to use the scanner.
+              </p>
+            ) : (
+              <AttendanceScanner
+                events={events}
+                apiBaseUrl={API}
+                token={token}
+              />
+            )}
+          </section>
+        )}
 
         {showForm && (
           <section style={{ ...styles.card, marginBottom: 30 }}>
@@ -745,6 +836,19 @@ export default function ClubHeadDashboard() {
                       gap: 8,
                     }}
                   >
+                    <Users size={15} />
+                    {getClubName(event)}
+                  </p>
+
+                  <p
+                    style={{
+                      fontSize: 13,
+                      color: "#795464",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 8,
+                    }}
+                  >
                     <Clock size={15} />
                     {event.date
                       ? new Date(event.date).toLocaleString()
@@ -777,9 +881,10 @@ export default function ClubHeadDashboard() {
             marginTop: 30,
           }}
         >
-          © 2026 ClubConnect · Bringing Campus Communities Together
+          Â© 2026 ClubConnect Â· Bringing Campus Communities Together
         </p>
       </main>
     </div>
   );
 }
+

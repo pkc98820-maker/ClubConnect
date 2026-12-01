@@ -3,19 +3,20 @@ const express = require("express");
 const router = express.Router();
 
 const Club = require("../models/Club");
+const User = require("../models/User");
 const { protect, authorize } = require("../middleware/authMiddleware");
 
 // Get all active clubs
 router.get("/", async (req, res) => {
   try {
     const clubs = await Club.find({ isActive: true })
-      .populate("clubHead", "name email");
+      .populate("clubHead", "name email")
+      .sort({ createdAt: -1 });
 
     res.status(200).json({
       count: clubs.length,
       clubs
     });
-
   } catch (error) {
     res.status(500).json({
       message: "Failed to fetch clubs",
@@ -24,6 +25,33 @@ router.get("/", async (req, res) => {
   }
 });
 
+// Get available Club Heads (Admin only)
+router.get(
+  "/club-heads",
+  protect,
+  authorize("admin"),
+  async (req, res) => {
+    try {
+      const clubHeads = await User.find({
+        role: "clubHead",
+        isActive: true
+      })
+        .select("name email studentId")
+        .sort({ name: 1 });
+
+      res.status(200).json({
+        count: clubHeads.length,
+        clubHeads
+      });
+    } catch (error) {
+      res.status(500).json({
+        message: "Failed to fetch club heads",
+        error: error.message
+      });
+    }
+  }
+);
+
 // Create a new club (Admin only)
 router.post(
   "/",
@@ -31,15 +59,18 @@ router.post(
   authorize("admin"),
   async (req, res) => {
     try {
-      const { name, description, category, clubHead } = req.body;
+      const { name, description, category, clubHead, logo } = req.body;
 
-      if (!name || !description || !category || !clubHead) {
+      if (!name?.trim() || !description?.trim() ||
+          !category?.trim() || !clubHead) {
         return res.status(400).json({
-          message: "All club fields are required"
+          message: "Name, description, category and club head are required"
         });
       }
 
-      const existingClub = await Club.findOne({ name });
+      const existingClub = await Club.findOne({
+        name: { $regex: `^${name.trim()}$`, $options: "i" }
+      });
 
       if (existingClub) {
         return res.status(400).json({
@@ -47,18 +78,30 @@ router.post(
         });
       }
 
+      const selectedClubHead = await User.findOne({
+        _id: clubHead,
+        role: "clubHead",
+        isActive: true
+      });
+
+      if (!selectedClubHead) {
+        return res.status(400).json({
+          message: "Please select a valid active Club Head"
+        });
+      }
+
       const newClub = await Club.create({
-        name,
-        description,
-        category,
-        clubHead
+        name: name.trim(),
+        description: description.trim(),
+        category: category.trim(),
+        clubHead,
+        logo: logo?.trim() || ""
       });
 
       res.status(201).json({
         message: "Club created successfully",
         club: newClub
       });
-
     } catch (error) {
       res.status(500).json({
         message: "Failed to create club",
@@ -82,7 +125,6 @@ router.get("/:id", async (req, res) => {
     }
 
     res.status(200).json({ club });
-
   } catch (error) {
     res.status(500).json({
       message: "Failed to fetch club",

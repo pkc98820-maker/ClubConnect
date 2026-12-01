@@ -2,25 +2,55 @@
 import { useEffect, useState } from "react";
 import {
   LayoutDashboard,
-  Users,
   CalendarDays,
   Building2,
   LogOut,
   Sparkles,
   Plus,
-  ArrowUpRight,
   ShieldCheck,
   Clock,
   MapPin,
+  X,
+  LoaderCircle,
+  CheckCircle,
+  Image as ImageIcon,
 } from "lucide-react";
 
 const API = "https://clubconnect-3ymx.onrender.com/api";
 
+const initialEventForm = {
+  title: "",
+  description: "",
+  club: "",
+  date: "",
+  venue: "",
+  seatLimit: "50",
+  banner: "",
+};
+
+const initialClubForm = {
+  name: "",
+  category: "",
+  description: "",
+  clubHead: "",
+  logo: "",
+};
+
 export default function AdminDashboard() {
   const [clubs, setClubs] = useState([]);
   const [events, setEvents] = useState([]);
+  const [clubHeads, setClubHeads] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+
+  const [showEventForm, setShowEventForm] = useState(false);
+  const [showClubForm, setShowClubForm] = useState(false);
+  const [creatingEvent, setCreatingEvent] = useState(false);
+  const [creatingClub, setCreatingClub] = useState(false);
+
+  const [eventForm, setEventForm] = useState(initialEventForm);
+  const [clubForm, setClubForm] = useState(initialClubForm);
 
   const token = localStorage.getItem("token");
 
@@ -28,39 +58,57 @@ export default function AdminDashboard() {
     Authorization: `Bearer ${token}`,
   };
 
-  useEffect(() => {
-    const loadDashboard = async () => {
-      try {
-        const [clubResponse, eventResponse] = await Promise.all([
-          fetch(`${API}/clubs`, { headers }),
-          fetch(`${API}/events`, { headers }),
-        ]);
+  const loadClubHeads = async () => {
+    try {
+      const response = await fetch(`${API}/clubs/club-heads`, {
+        headers,
+      });
 
-        const clubData = await clubResponse.json();
-        const eventData = await eventResponse.json();
+      const data = await response.json();
 
-        if (!clubResponse.ok || !eventResponse.ok) {
-          throw new Error("Unable to load dashboard data.");
-        }
-
-        setClubs(
-          Array.isArray(clubData)
-            ? clubData
-            : clubData.clubs || []
-        );
-
-        setEvents(
-          Array.isArray(eventData)
-            ? eventData
-            : eventData.events || []
-        );
-      } catch (err) {
-        setError(err.message || "Something went wrong.");
-      } finally {
-        setLoading(false);
+      if (response.ok) {
+        setClubHeads(data.clubHeads || []);
+      } else {
+        setClubHeads([]);
       }
-    };
+    } catch {
+      setClubHeads([]);
+    }
+  };
 
+  const loadDashboard = async () => {
+    try {
+      setError("");
+
+      const [clubResponse, eventResponse] = await Promise.all([
+        fetch(`${API}/clubs`, { headers }),
+        fetch(`${API}/events`, { headers }),
+      ]);
+
+      const clubData = await clubResponse.json();
+      const eventData = await eventResponse.json();
+
+      if (!clubResponse.ok || !eventResponse.ok) {
+        throw new Error("Unable to load dashboard data.");
+      }
+
+      setClubs(
+        Array.isArray(clubData) ? clubData : clubData.clubs || []
+      );
+
+      setEvents(
+        Array.isArray(eventData) ? eventData : eventData.events || []
+      );
+
+      await loadClubHeads();
+    } catch (err) {
+      setError(err.message || "Something went wrong.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
     loadDashboard();
   }, []);
 
@@ -68,6 +116,127 @@ export default function AdminDashboard() {
     localStorage.removeItem("token");
     localStorage.removeItem("user");
     window.location.href = "/login";
+  };
+
+  const handleEventChange = (e) => {
+    const { name, value } = e.target;
+    setEventForm((previous) => ({
+      ...previous,
+      [name]: value,
+    }));
+  };
+
+  const handleClubChange = (e) => {
+    const { name, value } = e.target;
+    setClubForm((previous) => ({
+      ...previous,
+      [name]: value,
+    }));
+  };
+
+  const createEvent = async (e) => {
+    e.preventDefault();
+    setError("");
+    setSuccess("");
+
+    if (
+      !eventForm.title.trim() ||
+      !eventForm.description.trim() ||
+      !eventForm.club ||
+      !eventForm.date ||
+      !eventForm.venue.trim() ||
+      !eventForm.seatLimit
+    ) {
+      setError("Please fill all required event details.");
+      return;
+    }
+
+    try {
+      setCreatingEvent(true);
+
+      const response = await fetch(`${API}/events`, {
+        method: "POST",
+        headers: {
+          ...headers,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          ...eventForm,
+          title: eventForm.title.trim(),
+          description: eventForm.description.trim(),
+          venue: eventForm.venue.trim(),
+          date: new Date(eventForm.date).toISOString(),
+          seatLimit: Number(eventForm.seatLimit),
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Failed to create event.");
+      }
+
+      setSuccess("Event created successfully!");
+      setEventForm(initialEventForm);
+      setShowEventForm(false);
+
+      await loadDashboard();
+    } catch (err) {
+      setError(err.message || "Unable to create event.");
+    } finally {
+      setCreatingEvent(false);
+    }
+  };
+
+  const createClub = async (e) => {
+    e.preventDefault();
+    setError("");
+    setSuccess("");
+
+    if (
+      !clubForm.name.trim() ||
+      !clubForm.category.trim() ||
+      !clubForm.description.trim() ||
+      !clubForm.clubHead
+    ) {
+      setError("Please fill all required club details.");
+      return;
+    }
+
+    try {
+      setCreatingClub(true);
+
+      const response = await fetch(`${API}/clubs`, {
+        method: "POST",
+        headers: {
+          ...headers,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          name: clubForm.name.trim(),
+          category: clubForm.category.trim(),
+          description: clubForm.description.trim(),
+          clubHead: clubForm.clubHead,
+          logo: clubForm.logo.trim(),
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Failed to create club.");
+      }
+
+      setSuccess("Club created successfully!");
+      setClubForm(initialClubForm);
+      setShowClubForm(false);
+
+      await loadDashboard();
+    } catch (err) {
+      setError(err.message || "Unable to create club.");
+    } finally {
+      setCreatingClub(false);
+    }
   };
 
   const stats = [
@@ -102,6 +271,40 @@ export default function AdminDashboard() {
     borderRadius: 20,
     padding: 23,
     boxShadow: "0 8px 25px rgba(76,13,34,0.05)",
+  };
+
+  const inputStyle = {
+    width: "100%",
+    boxSizing: "border-box",
+    padding: "12px 14px",
+    border: "1px solid #ead5dc",
+    borderRadius: 10,
+    outline: "none",
+    background: "#fffdfd",
+    color: "#35101b",
+    fontSize: 14,
+    fontFamily: "inherit",
+  };
+
+  const labelStyle = {
+    display: "block",
+    marginBottom: 7,
+    color: "#6e3448",
+    fontSize: 13,
+    fontWeight: 700,
+  };
+
+  const buttonStyle = {
+    background: "#861b3c",
+    color: "white",
+    border: "none",
+    borderRadius: 11,
+    padding: "13px 19px",
+    display: "flex",
+    alignItems: "center",
+    gap: 9,
+    fontWeight: 700,
+    cursor: "pointer",
   };
 
   return (
@@ -275,8 +478,7 @@ export default function AdminDashboard() {
 
         <section
           style={{
-            background:
-              "linear-gradient(110deg, #4c0b20, #861b3c, #b64b6b)",
+            background: "linear-gradient(110deg, #4c0b20, #861b3c, #b64b6b)",
             borderRadius: 22,
             padding: 30,
             color: "white",
@@ -328,6 +530,365 @@ export default function AdminDashboard() {
           >
             {error}
           </div>
+        )}
+
+        {success && (
+          <div
+            style={{
+              background: "#eaf3eb",
+              color: "#356344",
+              padding: 14,
+              borderRadius: 12,
+              marginBottom: 20,
+              display: "flex",
+              alignItems: "center",
+              gap: 9,
+            }}
+          >
+            <CheckCircle size={18} />
+            {success}
+          </div>
+        )}
+
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "flex-end",
+            flexWrap: "wrap",
+            gap: 12,
+            marginBottom: 22,
+          }}
+        >
+          <button
+            onClick={() => {
+              setError("");
+              setSuccess("");
+              setShowClubForm((previous) => !previous);
+              setShowEventForm(false);
+            }}
+            style={buttonStyle}
+          >
+            {showClubForm ? <X size={18} /> : <Plus size={18} />}
+            {showClubForm ? "Close Club Form" : "Create Club"}
+          </button>
+
+          <button
+            onClick={() => {
+              setError("");
+              setSuccess("");
+              setShowEventForm((previous) => !previous);
+              setShowClubForm(false);
+            }}
+            style={buttonStyle}
+          >
+            {showEventForm ? <X size={18} /> : <Plus size={18} />}
+            {showEventForm ? "Close Event Form" : "Create Event"}
+          </button>
+        </div>
+
+        {showClubForm && (
+          <section style={{ ...cardStyle, marginBottom: 28 }}>
+            <h2
+              style={{
+                fontFamily: "'Playfair Display', serif",
+                fontSize: 24,
+                marginTop: 0,
+              }}
+            >
+              Create New Club
+            </h2>
+
+            <p style={{ color: "#987d87", fontSize: 13 }}>
+              Register a new campus club and assign its Club Head.
+            </p>
+
+            {clubHeads.length === 0 ? (
+              <div
+                style={{
+                  background: "#fff2df",
+                  color: "#80531d",
+                  padding: 14,
+                  borderRadius: 10,
+                  fontSize: 14,
+                  lineHeight: 1.6,
+                }}
+              >
+                No active Club Head accounts were found. Create or assign a
+                user with the Club Head role first. The dropdown will show
+                eligible accounts once available.
+              </div>
+            ) : (
+              <form onSubmit={createClub}>
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))",
+                    gap: 18,
+                    marginTop: 22,
+                  }}
+                >
+                  <div>
+                    <label style={labelStyle}>Club Name *</label>
+                    <input
+                      style={inputStyle}
+                      name="name"
+                      value={clubForm.name}
+                      onChange={handleClubChange}
+                      placeholder="e.g. Photography Club"
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <label style={labelStyle}>Category *</label>
+                    <input
+                      style={inputStyle}
+                      name="category"
+                      value={clubForm.category}
+                      onChange={handleClubChange}
+                      placeholder="e.g. Arts & Photography"
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <label style={labelStyle}>Select Club Head *</label>
+                    <select
+                      style={inputStyle}
+                      name="clubHead"
+                      value={clubForm.clubHead}
+                      onChange={handleClubChange}
+                      required
+                    >
+                      <option value="">Choose a Club Head</option>
+                      {clubHeads.map((head) => (
+                        <option key={head._id} value={head._id}>
+                          {head.name} ({head.email})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label style={labelStyle}>Club Logo/Image URL</label>
+                    <input
+                      style={inputStyle}
+                      type="url"
+                      name="logo"
+                      value={clubForm.logo}
+                      onChange={handleClubChange}
+                      placeholder="https://example.com/club-image.jpg"
+                    />
+                  </div>
+
+                  <div style={{ gridColumn: "1 / -1" }}>
+                    <label style={labelStyle}>Club Description *</label>
+                    <textarea
+                      style={{
+                        ...inputStyle,
+                        minHeight: 105,
+                        resize: "vertical",
+                      }}
+                      name="description"
+                      value={clubForm.description}
+                      onChange={handleClubChange}
+                      placeholder="Describe the club and its activities..."
+                      required
+                    />
+                  </div>
+                </div>
+
+                {clubForm.logo && (
+                  <div style={{ marginTop: 18 }}>
+                    <label style={labelStyle}>Image Preview</label>
+                    <img
+                      src={clubForm.logo}
+                      alt="Club logo preview"
+                      onError={(e) => {
+                        e.currentTarget.style.display = "none";
+                      }}
+                      style={{
+                        width: 120,
+                        height: 100,
+                        objectFit: "cover",
+                        borderRadius: 12,
+                        border: "1px solid #ead5dc",
+                      }}
+                    />
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={creatingClub}
+                  style={{
+                    ...buttonStyle,
+                    marginTop: 22,
+                    opacity: creatingClub ? 0.7 : 1,
+                    cursor: creatingClub ? "not-allowed" : "pointer",
+                  }}
+                >
+                  {creatingClub ? (
+                    <LoaderCircle size={18} />
+                  ) : (
+                    <Plus size={18} />
+                  )}
+                  {creatingClub ? "Creating..." : "Save Club"}
+                </button>
+              </form>
+            )}
+          </section>
+        )}
+
+        {showEventForm && (
+          <section style={{ ...cardStyle, marginBottom: 28 }}>
+            <h2
+              style={{
+                fontFamily: "'Playfair Display', serif",
+                fontSize: 24,
+                marginTop: 0,
+              }}
+            >
+              Create New Event
+            </h2>
+
+            <p style={{ color: "#987d87", fontSize: 13 }}>
+              Add an event to your campus calendar.
+            </p>
+
+            {clubs.length === 0 ? (
+              <p style={{ color: "#8c2344" }}>
+                No clubs are available. Create a club first.
+              </p>
+            ) : (
+              <form onSubmit={createEvent}>
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(auto-fit, minmax(230px, 1fr))",
+                    gap: 18,
+                    marginTop: 22,
+                  }}
+                >
+                  <div>
+                    <label style={labelStyle}>Event Title *</label>
+                    <input
+                      style={inputStyle}
+                      name="title"
+                      value={eventForm.title}
+                      onChange={handleEventChange}
+                      placeholder="e.g. AI & Machine Learning Seminar"
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <label style={labelStyle}>Select Club *</label>
+                    <select
+                      style={inputStyle}
+                      name="club"
+                      value={eventForm.club}
+                      onChange={handleEventChange}
+                      required
+                    >
+                      <option value="">Choose a club</option>
+                      {clubs.map((club) => (
+                        <option key={club._id} value={club._id}>
+                          {club.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label style={labelStyle}>Event Date & Time *</label>
+                    <input
+                      style={inputStyle}
+                      type="datetime-local"
+                      name="date"
+                      value={eventForm.date}
+                      onChange={handleEventChange}
+                      min={new Date(
+                        Date.now() - new Date().getTimezoneOffset() * 60000
+                      ).toISOString().slice(0, 16)}
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <label style={labelStyle}>Venue *</label>
+                    <input
+                      style={inputStyle}
+                      name="venue"
+                      value={eventForm.venue}
+                      onChange={handleEventChange}
+                      placeholder="e.g. Seminar Hall"
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <label style={labelStyle}>Seat Limit *</label>
+                    <input
+                      style={inputStyle}
+                      type="number"
+                      name="seatLimit"
+                      min="1"
+                      value={eventForm.seatLimit}
+                      onChange={handleEventChange}
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <label style={labelStyle}>Banner Image URL (Optional)</label>
+                    <input
+                      style={inputStyle}
+                      type="url"
+                      name="banner"
+                      value={eventForm.banner}
+                      onChange={handleEventChange}
+                      placeholder="https://example.com/banner.jpg"
+                    />
+                  </div>
+
+                  <div style={{ gridColumn: "1 / -1" }}>
+                    <label style={labelStyle}>Event Description *</label>
+                    <textarea
+                      style={{
+                        ...inputStyle,
+                        minHeight: 105,
+                        resize: "vertical",
+                      }}
+                      name="description"
+                      value={eventForm.description}
+                      onChange={handleEventChange}
+                      placeholder="Describe the event..."
+                      required
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={creatingEvent}
+                  style={{
+                    ...buttonStyle,
+                    marginTop: 22,
+                    opacity: creatingEvent ? 0.7 : 1,
+                    cursor: creatingEvent ? "not-allowed" : "pointer",
+                  }}
+                >
+                  {creatingEvent ? (
+                    <LoaderCircle size={18} />
+                  ) : (
+                    <Plus size={18} />
+                  )}
+                  {creatingEvent ? "Creating..." : "Save Event"}
+                </button>
+              </form>
+            )}
+          </section>
         )}
 
         <section
@@ -409,19 +970,36 @@ export default function AdminDashboard() {
                     background: "#fffdfd",
                   }}
                 >
-                  <div
-                    style={{
-                      width: 43,
-                      height: 43,
-                      borderRadius: 12,
-                      background: "#f9e8ed",
-                      color: "#8c2344",
-                      display: "grid",
-                      placeItems: "center",
-                    }}
-                  >
-                    <Building2 size={21} />
-                  </div>
+                  {club.logo ? (
+                    <img
+                      src={club.logo}
+                      alt={`${club.name} logo`}
+                      onError={(e) => {
+                        e.currentTarget.style.display = "none";
+                      }}
+                      style={{
+                        width: "100%",
+                        height: 135,
+                        objectFit: "cover",
+                        borderRadius: 12,
+                        marginBottom: 12,
+                      }}
+                    />
+                  ) : (
+                    <div
+                      style={{
+                        width: 43,
+                        height: 43,
+                        borderRadius: 12,
+                        background: "#f9e8ed",
+                        color: "#8c2344",
+                        display: "grid",
+                        placeItems: "center",
+                      }}
+                    >
+                      <Building2 size={21} />
+                    </div>
+                  )}
 
                   <h3 style={{ color: "#57152b", marginBottom: 7 }}>
                     {club.name}
@@ -485,17 +1063,31 @@ export default function AdminDashboard() {
                     background: "#fffdfd",
                   }}
                 >
-                  <div
-                    style={{
-                      background: "#f9e8ed",
-                      color: "#8c2344",
-                      padding: 10,
-                      borderRadius: 12,
-                      display: "inline-flex",
-                    }}
-                  >
-                    <CalendarDays size={21} />
-                  </div>
+                  {event.banner ? (
+                    <img
+                      src={event.banner}
+                      alt={event.title}
+                      style={{
+                        width: "100%",
+                        height: 120,
+                        objectFit: "cover",
+                        borderRadius: 12,
+                        marginBottom: 12,
+                      }}
+                    />
+                  ) : (
+                    <div
+                      style={{
+                        background: "#f9e8ed",
+                        color: "#8c2344",
+                        padding: 10,
+                        borderRadius: 12,
+                        display: "inline-flex",
+                      }}
+                    >
+                      <CalendarDays size={21} />
+                    </div>
+                  )}
 
                   <h3 style={{ color: "#57152b", marginBottom: 8 }}>
                     {event.title}
@@ -516,7 +1108,7 @@ export default function AdminDashboard() {
                   >
                     <Clock size={15} />
                     {event.date
-                      ? new Date(event.date).toLocaleString()
+                      ? new Date(event.date).toLocaleString("en-IN")
                       : "Date not available"}
                   </p>
 
