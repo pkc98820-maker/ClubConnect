@@ -14,6 +14,8 @@ import {
   LoaderCircle,
   CheckCircle,
   Image as ImageIcon,
+  Save,
+  Pencil,
 } from "lucide-react";
 
 const API = "https://clubconnect-3ymx.onrender.com/api";
@@ -51,6 +53,13 @@ export default function AdminDashboard() {
 
   const [eventForm, setEventForm] = useState(initialEventForm);
   const [clubForm, setClubForm] = useState(initialClubForm);
+
+  // Image editing states
+  const [editingClubId, setEditingClubId] = useState("");
+  const [clubImageUrl, setClubImageUrl] = useState("");
+  const [editingEventId, setEditingEventId] = useState("");
+  const [eventBannerUrl, setEventBannerUrl] = useState("");
+  const [savingImage, setSavingImage] = useState(false);
 
   const token = localStorage.getItem("token");
 
@@ -120,6 +129,7 @@ export default function AdminDashboard() {
 
   const handleEventChange = (e) => {
     const { name, value } = e.target;
+
     setEventForm((previous) => ({
       ...previous,
       [name]: value,
@@ -128,10 +138,137 @@ export default function AdminDashboard() {
 
   const handleClubChange = (e) => {
     const { name, value } = e.target;
+
     setClubForm((previous) => ({
       ...previous,
       [name]: value,
     }));
+  };
+
+  // Open or close club image editor
+  const openClubImageEditor = (club) => {
+    setError("");
+    setSuccess("");
+
+    if (editingClubId === club._id) {
+      setEditingClubId("");
+      setClubImageUrl("");
+      return;
+    }
+
+    setEditingEventId("");
+    setEventBannerUrl("");
+    setEditingClubId(club._id);
+    setClubImageUrl(club.logo || "");
+  };
+
+  // Open or close event image editor
+  const openEventImageEditor = (event) => {
+    setError("");
+    setSuccess("");
+
+    if (editingEventId === event._id) {
+      setEditingEventId("");
+      setEventBannerUrl("");
+      return;
+    }
+
+    setEditingClubId("");
+    setClubImageUrl("");
+    setEditingEventId(event._id);
+    setEventBannerUrl(event.banner || "");
+  };
+
+  // Save club logo
+  const saveClubImage = async (e) => {
+    e.preventDefault();
+    setError("");
+    setSuccess("");
+
+    if (!clubImageUrl.trim()) {
+      setError("Please enter a club image URL.");
+      return;
+    }
+
+    try {
+      setSavingImage(true);
+
+      const response = await fetch(
+        `${API}/clubs/${editingClubId}/logo`,
+        {
+          method: "PATCH",
+          headers: {
+            ...headers,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            logo: clubImageUrl.trim(),
+          }),
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Failed to update club image.");
+      }
+
+      setSuccess("Club image updated successfully!");
+      setEditingClubId("");
+      setClubImageUrl("");
+
+      await loadDashboard();
+    } catch (err) {
+      setError(err.message || "Unable to update club image.");
+    } finally {
+      setSavingImage(false);
+    }
+  };
+
+  // Save event banner
+  const saveEventBanner = async (e) => {
+    e.preventDefault();
+    setError("");
+    setSuccess("");
+
+    if (!eventBannerUrl.trim()) {
+      setError("Please enter an event banner URL.");
+      return;
+    }
+
+    try {
+      setSavingImage(true);
+
+      const response = await fetch(
+        `${API}/events/${editingEventId}/banner`,
+        {
+          method: "PATCH",
+          headers: {
+            ...headers,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            banner: eventBannerUrl.trim(),
+          }),
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Failed to update event banner.");
+      }
+
+      setSuccess("Event banner updated successfully!");
+      setEditingEventId("");
+      setEventBannerUrl("");
+
+      await loadDashboard();
+    } catch (err) {
+      setError(err.message || "Unable to update event banner.");
+    } finally {
+      setSavingImage(false);
+    }
   };
 
   const createEvent = async (e) => {
@@ -305,6 +442,29 @@ export default function AdminDashboard() {
     gap: 9,
     fontWeight: 700,
     cursor: "pointer",
+  };
+
+  const imageButtonStyle = {
+    background: "#f9e8ed",
+    color: "#861b3c",
+    border: "1px solid #edcbd5",
+    borderRadius: 9,
+    padding: "10px 13px",
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 7,
+    fontWeight: 700,
+    fontSize: 12,
+    cursor: "pointer",
+  };
+
+  const editorStyle = {
+    background: "#fff8fa",
+    border: "1px solid #edcbd5",
+    borderRadius: 13,
+    padding: 15,
+    marginTop: 15,
   };
 
   return (
@@ -586,6 +746,7 @@ export default function AdminDashboard() {
           </button>
         </div>
 
+        {/* CREATE CLUB */}
         {showClubForm && (
           <section style={{ ...cardStyle, marginBottom: 28 }}>
             <h2
@@ -614,8 +775,7 @@ export default function AdminDashboard() {
                 }}
               >
                 No active Club Head accounts were found. Create or assign a
-                user with the Club Head role first. The dropdown will show
-                eligible accounts once available.
+                user with the Club Head role first.
               </div>
             ) : (
               <form onSubmit={createClub}>
@@ -725,7 +885,6 @@ export default function AdminDashboard() {
                     ...buttonStyle,
                     marginTop: 22,
                     opacity: creatingClub ? 0.7 : 1,
-                    cursor: creatingClub ? "not-allowed" : "pointer",
                   }}
                 >
                   {creatingClub ? (
@@ -740,6 +899,7 @@ export default function AdminDashboard() {
           </section>
         )}
 
+        {/* CREATE EVENT */}
         {showEventForm && (
           <section style={{ ...cardStyle, marginBottom: 28 }}>
             <h2
@@ -876,7 +1036,6 @@ export default function AdminDashboard() {
                     ...buttonStyle,
                     marginTop: 22,
                     opacity: creatingEvent ? 0.7 : 1,
-                    cursor: creatingEvent ? "not-allowed" : "pointer",
                   }}
                 >
                   {creatingEvent ? (
@@ -891,6 +1050,7 @@ export default function AdminDashboard() {
           </section>
         )}
 
+        {/* DASHBOARD STATS */}
         <section
           style={{
             display: "grid",
@@ -931,6 +1091,7 @@ export default function AdminDashboard() {
           })}
         </section>
 
+        {/* CLUB DIRECTORY */}
         <section style={cardStyle}>
           <div style={{ marginBottom: 22 }}>
             <h2
@@ -1018,12 +1179,76 @@ export default function AdminDashboard() {
                   >
                     {club.description || "A campus community on ClubConnect."}
                   </p>
+
+                  <button
+                    type="button"
+                    style={imageButtonStyle}
+                    onClick={() => openClubImageEditor(club)}
+                  >
+                    <Pencil size={14} />
+                    {editingClubId === club._id ? "Close Editor" : "Change Club Image"}
+                  </button>
+
+                  {editingClubId === club._id && (
+                    <form onSubmit={saveClubImage} style={editorStyle}>
+                      <label style={labelStyle}>Club Image URL</label>
+
+                      <input
+                        type="url"
+                        value={clubImageUrl}
+                        onChange={(e) => setClubImageUrl(e.target.value)}
+                        placeholder="https://example.com/club-photo.jpg"
+                        style={inputStyle}
+                        required
+                      />
+
+                      {clubImageUrl && (
+                        <img
+                          src={clubImageUrl}
+                          alt="New club preview"
+                          onError={(e) => {
+                            e.currentTarget.style.display = "none";
+                          }}
+                          onLoad={(e) => {
+                            e.currentTarget.style.display = "block";
+                          }}
+                          style={{
+                            width: "100%",
+                            height: 130,
+                            objectFit: "cover",
+                            borderRadius: 10,
+                            marginTop: 12,
+                          }}
+                        />
+                      )}
+
+                      <button
+                        type="submit"
+                        disabled={savingImage}
+                        style={{
+                          ...buttonStyle,
+                          marginTop: 13,
+                          width: "100%",
+                          justifyContent: "center",
+                          opacity: savingImage ? 0.7 : 1,
+                        }}
+                      >
+                        {savingImage ? (
+                          <LoaderCircle size={17} />
+                        ) : (
+                          <Save size={17} />
+                        )}
+                        {savingImage ? "Saving..." : "Save Club Image"}
+                      </button>
+                    </form>
+                  )}
                 </div>
               ))}
             </div>
           )}
         </section>
 
+        {/* RECENT EVENTS */}
         <section style={{ ...cardStyle, marginTop: 25 }}>
           <div style={{ marginBottom: 22 }}>
             <h2
@@ -1067,6 +1292,9 @@ export default function AdminDashboard() {
                     <img
                       src={event.banner}
                       alt={event.title}
+                      onError={(e) => {
+                        e.currentTarget.style.display = "none";
+                      }}
                       style={{
                         width: "100%",
                         height: 120,
@@ -1124,6 +1352,69 @@ export default function AdminDashboard() {
                     <MapPin size={15} />
                     {event.venue || "Venue not specified"}
                   </p>
+
+                  <button
+                    type="button"
+                    style={imageButtonStyle}
+                    onClick={() => openEventImageEditor(event)}
+                  >
+                    <ImageIcon size={14} />
+                    {editingEventId === event._id ? "Close Editor" : "Change Event Banner"}
+                  </button>
+
+                  {editingEventId === event._id && (
+                    <form onSubmit={saveEventBanner} style={editorStyle}>
+                      <label style={labelStyle}>Event Banner URL</label>
+
+                      <input
+                        type="url"
+                        value={eventBannerUrl}
+                        onChange={(e) => setEventBannerUrl(e.target.value)}
+                        placeholder="https://example.com/event-banner.jpg"
+                        style={inputStyle}
+                        required
+                      />
+
+                      {eventBannerUrl && (
+                        <img
+                          src={eventBannerUrl}
+                          alt="New event banner preview"
+                          onError={(e) => {
+                            e.currentTarget.style.display = "none";
+                          }}
+                          onLoad={(e) => {
+                            e.currentTarget.style.display = "block";
+                          }}
+                          style={{
+                            width: "100%",
+                            height: 130,
+                            objectFit: "cover",
+                            borderRadius: 10,
+                            marginTop: 12,
+                          }}
+                        />
+                      )}
+
+                      <button
+                        type="submit"
+                        disabled={savingImage}
+                        style={{
+                          ...buttonStyle,
+                          marginTop: 13,
+                          width: "100%",
+                          justifyContent: "center",
+                          opacity: savingImage ? 0.7 : 1,
+                        }}
+                      >
+                        {savingImage ? (
+                          <LoaderCircle size={17} />
+                        ) : (
+                          <Save size={17} />
+                        )}
+                        {savingImage ? "Saving..." : "Save Event Banner"}
+                      </button>
+                    </form>
+                  )}
                 </div>
               ))}
             </div>

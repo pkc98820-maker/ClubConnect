@@ -61,8 +61,12 @@ router.post(
     try {
       const { name, description, category, clubHead, logo } = req.body;
 
-      if (!name?.trim() || !description?.trim() ||
-          !category?.trim() || !clubHead) {
+      if (
+        !name?.trim() ||
+        !description?.trim() ||
+        !category?.trim() ||
+        !clubHead
+      ) {
         return res.status(400).json({
           message: "Name, description, category and club head are required"
         });
@@ -105,6 +109,46 @@ router.post(
     } catch (error) {
       res.status(500).json({
         message: "Failed to create club",
+        error: error.message
+      });
+    }
+  }
+);
+
+// Update club logo (Admin only)
+router.patch(
+  "/:id/logo",
+  protect,
+  authorize("admin"),
+  async (req, res) => {
+    try {
+      const { logo } = req.body;
+
+      if (typeof logo !== "string") {
+        return res.status(400).json({
+          message: "A valid logo URL is required"
+        });
+      }
+
+      const club = await Club.findByIdAndUpdate(
+        req.params.id,
+        { logo: logo.trim() },
+        { new: true, runValidators: true }
+      );
+
+      if (!club) {
+        return res.status(404).json({
+          message: "Club not found"
+        });
+      }
+
+      res.status(200).json({
+        message: "Club image updated successfully",
+        club
+      });
+    } catch (error) {
+      res.status(500).json({
+        message: "Failed to update club image",
         error: error.message
       });
     }

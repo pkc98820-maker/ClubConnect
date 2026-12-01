@@ -2692,3 +2692,46 @@ a:focus-visible, button:focus-visible {
 .student-dashboard .dashboard-event .event-info {
   color: #ffffff;
 }
+
+/* ClubConnect - Club and Event Photography */
+.student-dashboard .club-card-image {
+  width: 100%;
+  height: 155px;
+  display: block;
+  object-fit: cover;
+  border-radius: 10px;
+  margin-bottom: 18px;
+  transition: transform .35s ease;
+}
+
+.student-dashboard .dashboard-club-card {
+  overflow: hidden;
+}
+
+.student-dashboard .dashboard-club-card:hover .club-card-image {
+  transform: scale(1.025);
+}
+
+.student-dashboard .event-banner-wrap {
+  width: 150px;
+  height: 105px;
+  flex: 0 0 150px;
+  overflow: hidden;
+  border-radius: 9px;
+  background: #2a151e;
+}
+
+.student-dashboard .event-banner-image {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+@media (max-width: 750px) {
+  .student-dashboard .event-banner-wrap {
+    width: 100%;
+    height: 170px;
+    flex: 0 0 100%;
+  }
+}

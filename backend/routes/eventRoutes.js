@@ -17,7 +17,6 @@ router.get("/", async (req, res) => {
       count: events.length,
       events
     });
-
   } catch (error) {
     res.status(500).json({
       message: "Failed to fetch events",
@@ -89,10 +88,49 @@ router.post(
         message: "Event created successfully",
         event: newEvent
       });
-
     } catch (error) {
       res.status(500).json({
         message: "Failed to create event",
+        error: error.message
+      });
+    }
+  }
+);
+
+// Update event banner (Admin only)
+router.patch(
+  "/:id/banner",
+  protect,
+  authorize("admin"),
+  async (req, res) => {
+    try {
+      const { banner } = req.body;
+
+      if (typeof banner !== "string") {
+        return res.status(400).json({
+          message: "A valid banner URL is required"
+        });
+      }
+
+      const event = await Event.findByIdAndUpdate(
+        req.params.id,
+        { banner: banner.trim() },
+        { new: true, runValidators: true }
+      );
+
+      if (!event) {
+        return res.status(404).json({
+          message: "Event not found"
+        });
+      }
+
+      res.status(200).json({
+        message: "Event banner updated successfully",
+        event
+      });
+    } catch (error) {
+      res.status(500).json({
+        message: "Failed to update event banner",
         error: error.message
       });
     }
@@ -113,7 +151,6 @@ router.get("/:id", async (req, res) => {
     }
 
     res.status(200).json({ event });
-
   } catch (error) {
     res.status(500).json({
       message: "Failed to fetch event",

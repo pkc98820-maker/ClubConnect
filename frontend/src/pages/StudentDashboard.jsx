@@ -1,4 +1,4 @@
-
+﻿
 import { useState, useEffect } from "react";
 import {
   LayoutDashboard, Compass, CalendarDays, Award,
@@ -56,6 +56,7 @@ export default function StudentDashboard() {
   const navigate = useNavigate();
 
   const [active, setActive] = useState("Overview");
+  const [searchQuery, setSearchQuery] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   const [clubs, setClubs] = useState([]);
   const [events, setEvents] = useState([]);
@@ -269,6 +270,32 @@ export default function StudentDashboard() {
   const upcomingEvents = events
     .filter((event) => event.date && new Date(event.date) >= new Date())
     .sort((a, b) => new Date(a.date) - new Date(b.date));
+  const searchTerms = searchQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
+
+  const filteredClubs = clubs.filter((club) => {
+    const text = [
+      club.name,
+      club.category,
+      club.description
+    ].filter(Boolean).join(" ").toLowerCase();
+
+    return searchTerms.every((term) => text.includes(term));
+  });
+
+  const filteredEvents = upcomingEvents.filter((event) => {
+    const club = event.club || event.clubId || {};
+    const text = [
+      event.title,
+      event.name,
+      event.description,
+      event.category,
+      event.type,
+      event.venue,
+      typeof club === "object" ? club.name : ""
+    ].filter(Boolean).join(" ").toLowerCase();
+
+    return searchTerms.every((term) => text.includes(term));
+  });
 
   const renderEventCard = (event, index, showRegister = false) => {
     const eventId = getEventId(event);
@@ -276,9 +303,20 @@ export default function StudentDashboard() {
 
     return (
       <article className="dashboard-event" key={eventId || index}>
-        <div className="event-date-icon">
-          <CalendarDays size={22} />
-        </div>
+        {event.banner ? (
+          <div className="event-banner-wrap">
+            <img
+              src={event.banner}
+              alt={`${getEventName(event)} event banner`}
+              className="event-banner-image"
+              onError={(e) => { e.currentTarget.style.display = "none"; }}
+            />
+          </div>
+        ) : (
+          <div className="event-date-icon">
+            <CalendarDays size={22} />
+          </div>
+        )}
 
         <div className="event-info">
           <span>{event.type || event.category || "Campus Event"}</span>
@@ -315,7 +353,6 @@ export default function StudentDashboard() {
       </article>
     );
   };
-
   const renderClubCards = (list) => (
     <div className="dashboard-club-grid">
       {list.map((club, index) => (
@@ -323,10 +360,19 @@ export default function StudentDashboard() {
           className="dashboard-club-card"
           key={club._id || club.id || index}
         >
-          <div className="club-card-top">
-            <span className="club-emoji">🎓</span>
-            <ArrowUpRight size={18} />
-          </div>
+          {club.logo ? (
+            <img
+              src={club.logo}
+              alt={`${getClubName(club)} club`}
+              className="club-card-image"
+              onError={(e) => { e.currentTarget.style.display = "none"; }}
+            />
+          ) : (
+            <div className="club-card-top">
+              <span className="club-emoji">🎓</span>
+              <ArrowUpRight size={18} />
+            </div>
+          )}
 
           <p>{club.category || "Campus Community"}</p>
           <h3>{getClubName(club)}</h3>
@@ -344,7 +390,6 @@ export default function StudentDashboard() {
       ))}
     </div>
   );
-
   const renderQrPasses = () => (
     <section className="dashboard-section">
       <div className="section-heading">
@@ -383,7 +428,7 @@ export default function StudentDashboard() {
 
                 <small>
                   {formatDate(event.date)}
-                  {event.venue ? ` · ${event.venue}` : ""}
+                  {event.venue ? ` Â· ${event.venue}` : ""}
                 </small>
 
                 <div
@@ -416,7 +461,7 @@ export default function StudentDashboard() {
 
                 <small>
                   {registration.attendance
-                    ? "Attendance marked ✓"
+                    ? "Attendance marked âœ“"
                     : "Show this QR code to the Club Head"}
                 </small>
               </article>
@@ -438,8 +483,8 @@ export default function StudentDashboard() {
             </div>
           </div>
 
-          {clubs.length ? (
-            renderClubCards(clubs)
+          {filteredClubs.length ? (
+            renderClubCards(filteredClubs)
           ) : (
             <p className="dashboard-empty">
               No clubs available right now.
@@ -462,9 +507,9 @@ export default function StudentDashboard() {
             </div>
           </div>
 
-          {upcomingEvents.length ? (
+          {filteredEvents.length ? (
             <div className="dashboard-event-list">
-              {upcomingEvents.map((event, index) =>
+              {filteredEvents.map((event, index) =>
                 renderEventCard(event, index, true)
               )}
             </div>
@@ -543,7 +588,7 @@ export default function StudentDashboard() {
                   key={certificate._id || index}
                 >
                   <div className="club-card-top">
-                    <span className="club-emoji">🏆</span>
+                    <span className="club-emoji">ðŸ†</span>
                     <Award size={20} />
                   </div>
 
@@ -626,8 +671,8 @@ export default function StudentDashboard() {
             </button>
           </div>
 
-          {clubs.length ? (
-            renderClubCards(clubs.slice(0, 3))
+          {filteredClubs.length ? (
+            renderClubCards(filteredClubs.slice(0, 3))
           ) : (
             <p className="dashboard-empty">
               No clubs available right now.
@@ -648,8 +693,8 @@ export default function StudentDashboard() {
           </div>
 
           <div className="dashboard-event-list">
-            {upcomingEvents.slice(0, 3).length ? (
-              upcomingEvents.slice(0, 3).map((event, index) =>
+            {filteredEvents.slice(0, 3).length ? (
+              filteredEvents.slice(0, 3).map((event, index) =>
                 renderEventCard(event, index, true)
               )
             ) : (
@@ -738,7 +783,7 @@ export default function StudentDashboard() {
 
           <div className="topbar-search">
             <Search size={18} />
-            <input placeholder="Search clubs, events..." />
+            <input placeholder="Search clubs, events..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
           </div>
 
           <button className="notification-button">
@@ -752,11 +797,11 @@ export default function StudentDashboard() {
               <p className="dashboard-eyebrow">
                 YOUR CAMPUS, YOUR COMMUNITY
               </p>
-              <h1>Hello, {firstName}! <span>✦</span></h1>
+              <h1>Hello, {firstName}! <span>âœ¦</span></h1>
               <p>Ready to discover something exciting today?</p>
             </div>
 
-            <div className="welcome-decoration">✳</div>
+            <div className="welcome-decoration">âœ³</div>
           </div>
 
           {message && (
@@ -778,3 +823,11 @@ export default function StudentDashboard() {
     </div>
   );
 }
+
+
+
+
+
+
+
+
